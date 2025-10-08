@@ -1,0 +1,52 @@
+name: Genomic Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1️⃣ Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2️⃣ Set up Conda environment
+      - name: Set up Conda
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          python-version: 3.10
+          environment-file: environment.yml
+          activate-environment: genomics
+          auto-activate-base: false
+          conda-solver: libmamba
+
+      # 3️⃣ Ensure output folder exists
+      - name: Create output folder
+        run: mkdir -p data/output
+
+      # 4️⃣ Run pipeline scripts
+      - name: Run pipeline
+        run: |
+          set -e
+          bash scripts/01_variant_calling.sh
+          bash scripts/02_annotation.sh
+          python scripts/03_classification.py
+          python scripts/04_report_generation.py
+
+      # 5️⃣ List contents for debugging
+      - name: List output folder contents
+        run: ls -l data/output
+
+      # 6️⃣ Upload final report
+      - name: Upload final report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical_report
+          path: data/output/final_report.txt
+
